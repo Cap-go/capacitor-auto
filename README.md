@@ -167,8 +167,21 @@ If your app uses another category, override the service declaration in your app 
 
 | Plugin version | Capacitor compatibility | Maintained |
 | -------------- | ----------------------- | ---------- |
-| v9.\*.\*       | v9.\*.\* (beta)         | Prerelease |
-| v8.\*.\*       | v8.\*.\*                | Yes        |
+| v9.\*.\* | v9.\*.\* | Yes |
+| v8.\*.\* | v8.\*.\* | On demand |
+
+## Migrating from v8 to v9
+
+v9 of `@capgo/capacitor-auto` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
+
+```bash
+npm install @capacitor/core@^9.0.0 @capacitor/cli@^9.0.0 @capacitor/ios@^9.0.0 @capacitor/android@^9.0.0 @capgo/capacitor-auto@^9.0.0
+npx cap sync
+```
+
+Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compileSdk 37. Follow the official [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0) for the app side changes.
+
+No plugin API was removed: the JavaScript API of v9 is the same as v8.
 
 ## API
 
