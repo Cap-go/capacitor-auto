@@ -167,6 +167,7 @@ If your app uses another category, override the service declaration in your app 
 
 | Plugin version | Capacitor compatibility | Maintained |
 | -------------- | ----------------------- | ---------- |
+| v9.\*.\*       | v9.\*.\* (beta)         | Prerelease |
 | v8.\*.\*       | v8.\*.\*                | Yes        |
 
 ## API
