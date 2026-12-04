@@ -67,8 +67,14 @@ public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDe
             }
         }
 
-        let alertTemplate = CPAlertTemplate(titleVariants: [alert.title], actions: actions)
-        alertTemplate.subtitle = alert.message
+        let titleVariants: [String]
+        if let message = alert.message, !message.isEmpty {
+            titleVariants = ["\(alert.title)\n\(message)", alert.title]
+        } else {
+            titleVariants = [alert.title]
+        }
+
+        let alertTemplate = CPAlertTemplate(titleVariants: titleVariants, actions: actions)
         interfaceController.presentTemplate(alertTemplate, animated: animated, completion: nil)
     }
 
@@ -120,16 +126,15 @@ public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         }
 
         tabLookup = [:]
-        let tabs = tabBarTemplate.tabs.map { tab in
+        let templates = tabBarTemplate.tabs.map { tab in
             let listTemplate = makeListTemplate(tab.template)
             tabLookup[templateKey(listTemplate)] = tab
-            let image = tabIcon(tab.icon)
-            let cpTab = CPTab(title: tab.title, image: image)
-            cpTab.rootTemplate = listTemplate
-            return cpTab
+            listTemplate.tabTitle = tab.title
+            listTemplate.tabImage = tabIcon(tab.icon)
+            return listTemplate
         }
 
-        let template = CPTabBarTemplate(tabs: tabs)
+        let template = CPTabBarTemplate(templates: templates)
         template.delegate = self
         return template
     }
