@@ -379,8 +379,9 @@ internal object AutoBridge {
         if (current.tabs.none { it.id == tabId }) {
             return
         }
-        tabBarTemplate = AutoTabBarTemplate(tabs = current.tabs, activeTabId = tabId)
-        store?.save(TAB_TEMPLATE_STATE_KEY, tabBarTemplate?.toJson(), synchronous = true)
+        val updated = AutoTabBarTemplate(tabs = current.tabs, activeTabId = tabId)
+        tabBarTemplate = updated
+        store?.save(TAB_TEMPLATE_STATE_KEY, updated.toJson(), synchronous = true)
     }
 
     fun presentAlert(alert: AutoAlertTemplate) {

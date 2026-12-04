@@ -111,15 +111,20 @@ class AutoScreen(carContext: CarContext) : Screen(carContext) {
             }.build()
         }
 
-        return TabTemplate.Builder { tabContentId ->
-            AutoBridge.receiveTabSelected(tabContentId)
-            invalidate()
-        }.apply {
-            setHeaderAction(Action.APP_ICON)
-            setActiveTabContentId(activeTab.id)
-            setTabContents(TabContents.Builder(buildListTemplate(activeTab.template)).build())
-            tabs.forEach { addTab(it) }
-        }.build()
+        val builder = TabTemplate.Builder(
+            object : TabTemplate.TabCallback {
+                override fun onTabSelected(tabContentId: String) {
+                    AutoBridge.receiveTabSelected(tabContentId)
+                    invalidate()
+                }
+            },
+        )
+
+        builder.setHeaderAction(Action.APP_ICON)
+        builder.setActiveTabContentId(activeTab.id)
+        builder.setTabContents(TabContents.Builder(buildListTemplate(activeTab.template)).build())
+        tabs.forEach { builder.addTab(it) }
+        return builder.build()
     }
 
     private fun buildListTemplate(template: AutoTemplate): Template {
