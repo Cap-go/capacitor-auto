@@ -6,12 +6,19 @@ import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.Session
+import androidx.car.app.model.Action
+import androidx.car.app.model.CarIcon
+import androidx.car.app.model.CarText
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Row
+import androidx.car.app.model.Tab
+import androidx.car.app.model.TabContents
+import androidx.car.app.model.TabTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.validation.HostValidator
+import androidx.core.graphics.drawable.IconCompat
 
 class AutoCarAppService : CarAppService() {
     override fun onCreate() {
@@ -51,12 +58,97 @@ class AutoSession : Session() {
 
 class AutoScreen(carContext: CarContext) : Screen(carContext) {
     init {
+        AutoBridge.updateHostCarApiLevel(carContext.carAppApiLevel)
         AutoBridge.registerScreen(this)
     }
 
-    @Suppress("DEPRECATION")
     override fun onGetTemplate(): Template {
-        val template = AutoBridge.template
+        AutoBridge.presentedAlert?.let { alert ->
+            return buildAlertMessageTemplate(alert)
+        }
+
+        val tabBarTemplate = AutoBridge.tabBarTemplate
+        if (AutoBridge.rootDisplayMode == AutoRootDisplayMode.TABS && tabBarTemplate != null) {
+            if (carContext.carAppApiLevel >= MIN_TAB_CAR_API_LEVEL) {
+                return buildTabTemplate(tabBarTemplate)
+            }
+        }
+
+        return buildListTemplate(AutoBridge.template)
+    }
+
+    fun refresh() {
+        invalidate()
+    }
+
+    private fun buildAlertMessageTemplate(alert: AutoAlertTemplate): Template {
+        val messageText = alert.message?.takeIf { it.isNotBlank() } ?: alert.title
+        val builder = MessageTemplate.Builder(messageText).setTitle(alert.title)
+
+        alert.actions.take(2).forEach { action ->
+            builder.addAction(
+                Action.Builder()
+                    .setTitle(CarText.create(action.title))
+                    .setOnClickListener {
+                        AutoBridge.receiveAlertAction(alert, action)
+                    }
+                    .build(),
+            )
+        }
+
+        return builder.build()
+    }
+
+    private fun buildTabTemplate(tabBarTemplate: AutoTabBarTemplate): Template {
+        val activeTab = tabBarTemplate.tabs.firstOrNull { it.id == tabBarTemplate.activeTabId }
+            ?: tabBarTemplate.tabs.first()
+
+        val tabCount = tabBarTemplate.tabs.size
+        if (tabCount !in MIN_ANDROID_AUTO_TAB_COUNT..MAX_ANDROID_AUTO_TAB_COUNT) {
+            return buildListTemplate(activeTab.template)
+        }
+
+        val tabs = tabBarTemplate.tabs.map { tab ->
+            Tab.Builder().apply {
+                setContentId(tab.id)
+                setTitle(tab.title)
+                setIcon(resolveTabCarIcon(tab))
+            }.build()
+        }
+
+        val builder = TabTemplate.Builder(
+            object : TabTemplate.TabCallback {
+                override fun onTabSelected(tabContentId: String) {
+                    AutoBridge.receiveTabSelected(tabContentId)
+                    invalidate()
+                }
+            },
+        )
+
+        builder.setHeaderAction(Action.APP_ICON)
+        builder.setActiveTabContentId(activeTab.id)
+        builder.setTabContents(TabContents.Builder(buildListTemplate(activeTab.template)).build())
+        tabs.forEach { builder.addTab(it) }
+        return builder.build()
+    }
+
+    private fun resolveTabCarIcon(tab: AutoTabDefinition): CarIcon {
+        val drawableId = tab.icon?.let { name ->
+            carContext.resources.getIdentifier(name, "drawable", carContext.packageName)
+        } ?: 0
+
+        return when (resolveAutoTabIcon(tab.icon, drawableId)) {
+            AutoTabIconResolution.DRAWABLE ->
+                CarIcon.Builder(IconCompat.createWithResource(carContext, drawableId)).build()
+            AutoTabIconResolution.STANDARD_APP_ICON -> CarIcon.APP_ICON
+            AutoTabIconResolution.STANDARD_ALERT -> CarIcon.ALERT
+            AutoTabIconResolution.STANDARD_ERROR -> CarIcon.ERROR
+            AutoTabIconResolution.STANDARD_BACK -> CarIcon.BACK
+            AutoTabIconResolution.FALLBACK_APP_ICON -> CarIcon.APP_ICON
+        }
+    }
+
+    private fun buildListTemplate(template: AutoTemplate): Template {
         val items = template.sections.flatMap { it.items }
 
         if (items.isEmpty()) {
@@ -75,10 +167,6 @@ class AutoScreen(carContext: CarContext) : Screen(carContext) {
             .setTitle(template.title)
             .setSingleList(itemList)
             .build()
-    }
-
-    fun refresh() {
-        invalidate()
     }
 
     private fun makeRow(item: AutoTemplateItem): Row {

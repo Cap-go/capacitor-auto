@@ -30,6 +30,46 @@ class AutoTests: XCTestCase {
         XCTAssertEqual("Auto", AutoBridge.shared.template.title)
     }
 
+    func testTabTemplateRoundTripsThroughDictionary() {
+        let tabBarTemplate = AutoTabBarTemplate(
+            tabs: [
+                AutoTabDefinition(
+                    id: "home",
+                    title: "Home",
+                    icon: "house",
+                    template: AutoTemplate(
+                        title: "Home",
+                        sections: [],
+                        emptyText: "Empty"
+                    )
+                )
+            ],
+            activeTabId: "home"
+        )
+
+        let restored = AutoTabBarTemplate.fromDictionary(tabBarTemplate.toDictionary())
+
+        XCTAssertEqual("home", restored?.activeTabId)
+        XCTAssertEqual("home", restored?.tabs.first?.id)
+        XCTAssertEqual("house", restored?.tabs.first?.icon)
+    }
+
+    func testAlertTemplateParsesActions() {
+        let alert = AutoAlertTemplate.fromDictionary([
+            "id": "confirm",
+            "title": "Confirm",
+            "message": "Proceed?",
+            "actions": [
+                ["id": "yes", "title": "Yes", "style": "default"],
+                ["id": "no", "title": "Cancel", "style": "cancel"]
+            ]
+        ])
+
+        XCTAssertEqual("confirm", alert?.id)
+        XCTAssertEqual(2, alert?.actions.count)
+        XCTAssertEqual("cancel", alert?.actions.last?.style)
+    }
+
     func testTemplateRoundTripsThroughDictionary() {
         let template = AutoTemplate(
             title: "Drive",

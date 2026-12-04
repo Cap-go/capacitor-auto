@@ -44,6 +44,42 @@ class AutoPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun setTabTemplate(call: PluginCall) {
+        val apiLevel = AutoBridge.hostCarApiLevel
+        if (apiLevel != null && apiLevel < MIN_TAB_CAR_API_LEVEL) {
+            call.reject("TabTemplate requires Android Auto car API level 6 or higher on this host")
+            return
+        }
+
+        val tabBarTemplate = AutoTabBarTemplate.fromJson(call.data)
+        if (tabBarTemplate == null) {
+            call.reject("tabs must be a non-empty array with id, title, and template")
+            return
+        }
+
+        AutoBridge.setTabBarTemplate(tabBarTemplate)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun presentAlert(call: PluginCall) {
+        val alert = AutoAlertTemplate.fromJson(call.data)
+        if (alert == null) {
+            call.reject("id, title, and actions are required")
+            return
+        }
+
+        AutoBridge.presentAlert(alert)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun dismissAlert(call: PluginCall) {
+        AutoBridge.dismissAlert()
+        call.resolve()
+    }
+
+    @PluginMethod
     fun setState(call: PluginCall) {
         val key = getStateKey(call) ?: return
 
@@ -124,8 +160,8 @@ class AutoPlugin : Plugin() {
             return null
         }
 
-        if (key == ROOT_TEMPLATE_STATE_KEY) {
-            call.reject("key is reserved: $ROOT_TEMPLATE_STATE_KEY")
+        if (key == ROOT_TEMPLATE_STATE_KEY || key == TAB_TEMPLATE_STATE_KEY) {
+            call.reject("key is reserved: $key")
             return null
         }
 
