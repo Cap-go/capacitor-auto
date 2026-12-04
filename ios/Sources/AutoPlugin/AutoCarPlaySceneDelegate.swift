@@ -41,7 +41,11 @@ public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDe
 
         if AutoBridge.shared.rootDisplayMode == .tabs, let tabBarTemplate = makeTabBarTemplate(AutoBridge.shared) {
             self.tabBarTemplate = tabBarTemplate
-            interfaceController.setRootTemplate(tabBarTemplate, animated: animated, completion: nil)
+            let activeTabId = AutoBridge.shared.tabBarTemplate?.activeTabId
+            let tabIds = AutoBridge.shared.tabBarTemplate?.tabs.map(\.id) ?? []
+            interfaceController.setRootTemplate(tabBarTemplate, animated: animated) { [weak self] _, _ in
+                self?.selectActiveTab(activeTabId: activeTabId, tabIds: tabIds, in: tabBarTemplate)
+            }
             return
         }
 
@@ -96,6 +100,18 @@ public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDe
             NotificationCenter.default.removeObserver(templateObserver)
         }
         templateObserver = nil
+    }
+
+    private func selectActiveTab(activeTabId: String?, tabIds: [String], in tabBarTemplate: CPTabBarTemplate) {
+        guard #available(iOS 17.0, *) else {
+            return
+        }
+
+        guard let activeTabId, let index = tabIds.firstIndex(of: activeTabId) else {
+            return
+        }
+
+        tabBarTemplate.selectTemplate(at: index)
     }
 
     private func makeTabBarTemplate(_ bridge: AutoBridge) -> CPTabBarTemplate? {

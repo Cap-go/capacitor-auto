@@ -63,12 +63,6 @@ class AutoPlugin : Plugin() {
 
     @PluginMethod
     fun presentAlert(call: PluginCall) {
-        val apiLevel = AutoBridge.hostCarApiLevel
-        if (apiLevel != null && apiLevel < MIN_ALERT_CAR_API_LEVEL) {
-            call.reject("Alert requires Android Auto car API level 5 or higher on this host")
-            return
-        }
-
         val alert = AutoAlertTemplate.fromJson(call.data)
         if (alert == null) {
             call.reject("id, title, and actions are required")

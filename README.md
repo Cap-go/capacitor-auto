@@ -32,7 +32,7 @@ We build, improve and fix our plugins with heavy use of AI, so issues usually ge
 
 Use `setTabTemplate()` when your car experience needs top-level tabs across CarPlay (`CPTabBarTemplate`) and Android Auto (`TabTemplate`, car API level 6+). Tab selection arrives in JavaScript through the existing `carAction` event with `payload.kind = "tabSelected"`.
 
-Use `presentAlert()` and `dismissAlert()` for driver-safe confirmations on CarPlay (`CPAlertTemplate`) and Android Auto (`AppManager.showAlert`, car API level 5+). Button taps also emit `carAction` with `payload.kind = "alertAction"`.
+Use `presentAlert()` and `dismissAlert()` for driver-safe confirmations on CarPlay (`CPAlertTemplate`) and Android Auto (`MessageTemplate`). Button taps also emit `carAction` with `payload.kind = "alertAction"`.
 
 ```typescript
 await Auto.setTabTemplate({
@@ -557,12 +557,12 @@ removeAllListeners() => Promise<void>
 
 #### AutoTabDefinition
 
-| Prop           | Type                                                                | Description                                                                                                        |
-| -------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **`id`**       | <code>string</code>                                                 | Stable tab id emitted in `carAction` when the tab is selected.                                                     |
-| **`title`**    | <code>string</code>                                                 | Tab label shown in the car tab bar.                                                                                |
-| **`icon`**     | <code>string</code>                                                 | Optional icon hint. CarPlay uses an SF Symbol name when available. Android Auto ignores unknown icon values today. |
-| **`template`** | <code><a href="#autotemplateoptions">AutoTemplateOptions</a></code> | List template rendered when this tab is active.                                                                    |
+| Prop           | Type                                                                | Description                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`id`**       | <code>string</code>                                                 | Stable tab id emitted in `carAction` when the tab is selected.                                                                                       |
+| **`title`**    | <code>string</code>                                                 | Tab label shown in the car tab bar.                                                                                                                  |
+| **`icon`**     | <code>string</code>                                                 | Optional icon hint. CarPlay uses an SF Symbol name when available. Android Auto falls back to the app icon when the icon hint is missing or unknown. |
+| **`template`** | <code><a href="#autotemplateoptions">AutoTemplateOptions</a></code> | List template rendered when this tab is active.                                                                                                      |
 
 
 #### AutoAlertOptions

@@ -2,11 +2,18 @@ package app.capgo.auto
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AutoTemplateTest {
+    @After
+    fun tearDown() {
+        AutoBridge.dismissAlert()
+    }
+
     @Test
     fun templateRoundTripsThroughJson() {
         val payload = JSONObject().put("routeId", "main")
@@ -85,6 +92,40 @@ class AutoTemplateTest {
     @Test
     fun stableAlertNumericIdIsStable() {
         assertEquals(stableAlertNumericId("confirm"), stableAlertNumericId("confirm"))
+    }
+
+    @Test
+    fun resolveAutoTabIconUsesDrawableWhenPresent() {
+        assertEquals(AutoTabIconResolution.DRAWABLE, resolveAutoTabIcon("home", 42))
+    }
+
+    @Test
+    fun resolveAutoTabIconMapsStandardNames() {
+        assertEquals(AutoTabIconResolution.STANDARD_ALERT, resolveAutoTabIcon("alert", 0))
+        assertEquals(AutoTabIconResolution.STANDARD_ERROR, resolveAutoTabIcon("ERROR", 0))
+        assertEquals(AutoTabIconResolution.STANDARD_BACK, resolveAutoTabIcon(" back ", 0))
+    }
+
+    @Test
+    fun resolveAutoTabIconFallsBackToAppIcon() {
+        assertEquals(AutoTabIconResolution.FALLBACK_APP_ICON, resolveAutoTabIcon(null, 0))
+        assertEquals(AutoTabIconResolution.FALLBACK_APP_ICON, resolveAutoTabIcon("unknown-symbol", 0))
+    }
+
+    @Test
+    fun dismissAlertClearsPresentedAlert() {
+        val alert = AutoAlertTemplate(
+            id = "confirm",
+            title = "Confirm",
+            message = "Proceed?",
+            actions = listOf(AutoAlertAction(id = "yes", title = "Yes", style = "default")),
+        )
+
+        AutoBridge.presentAlert(alert)
+        assertNotNull(AutoBridge.presentedAlert)
+
+        AutoBridge.dismissAlert()
+        assertNull(AutoBridge.presentedAlert)
     }
 
     @Test

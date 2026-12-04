@@ -10,7 +10,6 @@ import org.json.JSONObject
 internal const val ROOT_TEMPLATE_STATE_KEY = "__capgo_auto_root_template"
 internal const val TAB_TEMPLATE_STATE_KEY = "__capgo_auto_tab_template"
 internal const val MIN_TAB_CAR_API_LEVEL = 6
-internal const val MIN_ALERT_CAR_API_LEVEL = 5
 
 data class AutoTemplateItem(
     val id: String,
@@ -264,6 +263,33 @@ internal fun stableAlertNumericId(alertId: String): Int {
     return if (hash == 0) 1 else kotlin.math.abs(hash)
 }
 
+internal enum class AutoTabIconResolution {
+    DRAWABLE,
+    STANDARD_APP_ICON,
+    STANDARD_ALERT,
+    STANDARD_ERROR,
+    STANDARD_BACK,
+    FALLBACK_APP_ICON,
+}
+
+internal fun resolveAutoTabIcon(icon: String?, drawableResourceId: Int): AutoTabIconResolution {
+    if (drawableResourceId != 0) {
+        return AutoTabIconResolution.DRAWABLE
+    }
+
+    when (icon?.trim()?.uppercase()) {
+        "APP_ICON" -> return AutoTabIconResolution.STANDARD_APP_ICON
+        "ALERT" -> return AutoTabIconResolution.STANDARD_ALERT
+        "ERROR" -> return AutoTabIconResolution.STANDARD_ERROR
+        "BACK" -> return AutoTabIconResolution.STANDARD_BACK
+    }
+
+    return AutoTabIconResolution.FALLBACK_APP_ICON
+}
+
+internal const val MIN_ANDROID_AUTO_TAB_COUNT = 2
+internal const val MAX_ANDROID_AUTO_TAB_COUNT = 4
+
 class Auto {
     fun getPluginVersion(): String {
         return "native"
@@ -354,8 +380,7 @@ internal object AutoBridge {
     }
 
     fun canUseAlert(): Boolean {
-        val level = hostCarApiLevel ?: return true
-        return level >= MIN_ALERT_CAR_API_LEVEL
+        return true
     }
 
     fun setTemplate(template: AutoTemplate) {
@@ -386,17 +411,15 @@ internal object AutoBridge {
 
     fun presentAlert(alert: AutoAlertTemplate) {
         presentedAlert = alert
-        screens.forEach { reference ->
-            reference.get()?.showAlert(alert)
-        }
+        refreshScreens()
     }
 
     fun dismissAlert() {
-        val alert = presentedAlert ?: return
-        presentedAlert = null
-        screens.forEach { reference ->
-            reference.get()?.dismissAlert(alert)
+        if (presentedAlert == null) {
+            return
         }
+        presentedAlert = null
+        refreshScreens()
     }
 
     fun setState(key: String, value: JSONObject) {

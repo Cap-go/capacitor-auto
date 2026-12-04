@@ -109,7 +109,7 @@ export interface AutoTabDefinition {
 
   /**
    * Optional icon hint. CarPlay uses an SF Symbol name when available.
-   * Android Auto ignores unknown icon values today.
+   * Android Auto falls back to the app icon when the icon hint is missing or unknown.
    */
   icon?: string;
 
