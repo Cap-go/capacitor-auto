@@ -4,9 +4,11 @@ import Foundation
 import UIKit
 
 @objc(AutoCarPlaySceneDelegate)
-public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
+public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate, CPTabBarTemplateDelegate, AutoCarPlayPresenting {
     private var interfaceController: CPInterfaceController?
     private var templateObserver: NSObjectProtocol?
+    private var tabBarTemplate: CPTabBarTemplate?
+    private var tabLookup: [String: AutoTabDefinition] = [:]
 
     public func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
@@ -16,7 +18,8 @@ public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         observeTemplateChanges()
         AutoBridge.shared.reloadStoredTemplate()
         AutoBridge.shared.setConnected(true)
-        reloadTemplate(animated: false)
+        AutoBridge.shared.attachCarPlayPresenter(self)
+        reloadRootTemplate(animated: false)
     }
 
     public func templateApplicationScene(
@@ -24,8 +27,57 @@ public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         didDisconnectInterfaceController interfaceController: CPInterfaceController
     ) {
         removeTemplateObserver()
+        AutoBridge.shared.detachCarPlayPresenter(self)
         self.interfaceController = nil
+        tabBarTemplate = nil
+        tabLookup = [:]
         AutoBridge.shared.setConnected(false)
+    }
+
+    public func reloadRootTemplate(animated: Bool) {
+        guard let interfaceController else {
+            return
+        }
+
+        if AutoBridge.shared.rootDisplayMode == .tabs, let tabBarTemplate = makeTabBarTemplate(AutoBridge.shared) {
+            self.tabBarTemplate = tabBarTemplate
+            interfaceController.setRootTemplate(tabBarTemplate, animated: animated, completion: nil)
+            return
+        }
+
+        tabBarTemplate = nil
+        interfaceController.setRootTemplate(makeListTemplate(AutoBridge.shared.template), animated: animated, completion: nil)
+    }
+
+    public func presentAlert(_ alert: AutoAlertTemplate, animated: Bool) {
+        guard let interfaceController else {
+            return
+        }
+
+        let actions = alert.actions.map { action in
+            CPAlertAction(
+                title: action.title,
+                style: alertStyle(action.style)
+            ) { _ in
+                AutoBridge.shared.receiveAlertAction(alert, action: action)
+            }
+        }
+
+        let alertTemplate = CPAlertTemplate(titleVariants: [alert.title], actions: actions)
+        alertTemplate.subtitle = alert.message
+        interfaceController.presentTemplate(alertTemplate, animated: animated, completion: nil)
+    }
+
+    public func dismissAlert(animated: Bool) {
+        interfaceController?.dismissTemplate(animated: animated, completion: nil)
+    }
+
+    public func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {
+        guard let tab = tabLookup[templateKey(selectedTemplate)] else {
+            return
+        }
+
+        AutoBridge.shared.receiveTabSelected(tab)
     }
 
     private func observeTemplateChanges() {
@@ -35,7 +87,7 @@ public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDe
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.reloadTemplate(animated: true)
+            self?.reloadRootTemplate(animated: true)
         }
     }
 
@@ -46,17 +98,28 @@ public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         templateObserver = nil
     }
 
-    private func reloadTemplate(animated: Bool) {
-        guard let interfaceController else {
-            return
+    private func makeTabBarTemplate(_ bridge: AutoBridge) -> CPTabBarTemplate? {
+        guard let tabBarTemplate = bridge.tabBarTemplate else {
+            return nil
         }
 
-        interfaceController.setRootTemplate(makeTemplate(AutoBridge.shared.template), animated: animated, completion: nil)
+        tabLookup = [:]
+        let tabs = tabBarTemplate.tabs.map { tab in
+            let listTemplate = makeListTemplate(tab.template)
+            tabLookup[templateKey(listTemplate)] = tab
+            let image = tabIcon(tab.icon)
+            let cpTab = CPTab(title: tab.title, image: image)
+            cpTab.rootTemplate = listTemplate
+            return cpTab
+        }
+
+        let template = CPTabBarTemplate(tabs: tabs)
+        template.delegate = self
+        return template
     }
 
-    private func makeTemplate(_ template: AutoTemplate) -> CPTemplate {
-        let sections = makeSections(template)
-        return CPListTemplate(title: template.title, sections: sections)
+    private func makeListTemplate(_ template: AutoTemplate) -> CPListTemplate {
+        CPListTemplate(title: template.title, sections: makeSections(template))
     }
 
     private func makeSections(_ template: AutoTemplate) -> [CPListSection] {
@@ -88,6 +151,29 @@ public class AutoCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDe
             completion()
         }
         return listItem
+    }
+
+    private func tabIcon(_ icon: String?) -> UIImage {
+        guard let icon, !icon.isEmpty else {
+            return UIImage(systemName: "square.grid.2x2") ?? UIImage()
+        }
+
+        return UIImage(systemName: icon) ?? UIImage(systemName: "square.grid.2x2") ?? UIImage()
+    }
+
+    private func templateKey(_ template: CPTemplate) -> String {
+        String(ObjectIdentifier(template).hashValue)
+    }
+
+    private func alertStyle(_ style: String) -> CPAlertAction.Style {
+        switch style {
+        case "cancel":
+            return .cancel
+        case "destructive":
+            return .destructive
+        default:
+            return .default
+        }
     }
 }
 #endif

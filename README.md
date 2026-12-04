@@ -28,9 +28,43 @@ We build, improve and fix our plugins with heavy use of AI, so issues usually ge
 
 [Learn more about how we build with AI](https://capgo.app/docs/plugins/ai-engineering/)
 
+## Tab bar and alerts
+
+Use `setTabTemplate()` when your car experience needs top-level tabs across CarPlay (`CPTabBarTemplate`) and Android Auto (`TabTemplate`, car API level 6+). Tab selection arrives in JavaScript through the existing `carAction` event with `payload.kind = "tabSelected"`.
+
+Use `presentAlert()` and `dismissAlert()` for driver-safe confirmations on CarPlay (`CPAlertTemplate`) and Android Auto (`AppManager.showAlert`, car API level 5+). Button taps also emit `carAction` with `payload.kind = "alertAction"`.
+
+```typescript
+await Auto.setTabTemplate({
+  tabs: [
+  {
+    id: 'home',
+    title: 'Home',
+    template: { title: 'Home', sections: [] },
+  },
+  {
+    id: 'favorites',
+    title: 'Favorites',
+    template: { title: 'Favorites', sections: [] },
+  },
+  ],
+});
+
+await Auto.presentAlert({
+  id: 'confirm-action',
+  title: 'Confirm action',
+  message: 'Do you want to proceed?',
+  actions: [
+    { id: 'confirm', title: 'Confirm', style: 'default' },
+    { id: 'cancel', title: 'Cancel', style: 'cancel' },
+  ],
+});
+```
+
 ## Key features
 
 - **Car templates**: `setRootTemplate()` sets the root CarPlay or Android Auto template.
+- **Tab bar and alerts**: `setTabTemplate()`, `presentAlert()` and `dismissAlert()` for multi-section car UIs and confirmations.
 - **Shared state**: `setState()`, `getState()` and `removeState()` persist JSON state that native car code can read, even when the WebView is not running.
 - **Transient state**: `setTransientState()` and `getTransientState()` share process-local state and emit `stateChanged`.
 - **Messages and actions**: `sendMessage()` plus `carAction`, `messageReceived` and `connectionChanged` events.
@@ -189,6 +223,9 @@ No plugin API was removed: the JavaScript API of v9 is the same as v8.
 
 * [`isAvailable()`](#isavailable)
 * [`setRootTemplate(...)`](#setroottemplate)
+* [`setTabTemplate(...)`](#settabtemplate)
+* [`presentAlert(...)`](#presentalert)
+* [`dismissAlert()`](#dismissalert)
 * [`setState(...)`](#setstate)
 * [`getState(...)`](#getstate)
 * [`removeState(...)`](#removestate)
@@ -233,6 +270,47 @@ Sets the root car template. Use this to push phone app state to the car display.
 | Param         | Type                                                                |
 | ------------- | ------------------------------------------------------------------- |
 | **`options`** | <code><a href="#autotemplateoptions">AutoTemplateOptions</a></code> |
+
+--------------------
+
+
+### setTabTemplate(...)
+
+```typescript
+setTabTemplate(options: AutoTabTemplateOptions) => Promise<void>
+```
+
+Sets a tab bar root template for CarPlay and Android Auto (car API level 6+).
+
+| Param         | Type                                                                      |
+| ------------- | ------------------------------------------------------------------------- |
+| **`options`** | <code><a href="#autotabtemplateoptions">AutoTabTemplateOptions</a></code> |
+
+--------------------
+
+
+### presentAlert(...)
+
+```typescript
+presentAlert(options: AutoAlertOptions) => Promise<void>
+```
+
+Presents a driver-safe alert on the car display.
+
+| Param         | Type                                                          |
+| ------------- | ------------------------------------------------------------- |
+| **`options`** | <code><a href="#autoalertoptions">AutoAlertOptions</a></code> |
+
+--------------------
+
+
+### dismissAlert()
+
+```typescript
+dismissAlert() => Promise<void>
+```
+
+Dismisses the alert currently shown on the car display.
 
 --------------------
 
@@ -469,6 +547,43 @@ removeAllListeners() => Promise<void>
 #### AutoPayload
 
 
+#### AutoTabTemplateOptions
+
+| Prop              | Type                             | Description                                                |
+| ----------------- | -------------------------------- | ---------------------------------------------------------- |
+| **`tabs`**        | <code>AutoTabDefinition[]</code> | Tabs to render in the car tab bar.                         |
+| **`activeTabId`** | <code>string</code>              | Tab id to show first. Defaults to the first tab in `tabs`. |
+
+
+#### AutoTabDefinition
+
+| Prop           | Type                                                                | Description                                                                                                        |
+| -------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **`id`**       | <code>string</code>                                                 | Stable tab id emitted in `carAction` when the tab is selected.                                                     |
+| **`title`**    | <code>string</code>                                                 | Tab label shown in the car tab bar.                                                                                |
+| **`icon`**     | <code>string</code>                                                 | Optional icon hint. CarPlay uses an SF Symbol name when available. Android Auto ignores unknown icon values today. |
+| **`template`** | <code><a href="#autotemplateoptions">AutoTemplateOptions</a></code> | List template rendered when this tab is active.                                                                    |
+
+
+#### AutoAlertOptions
+
+| Prop          | Type                           | Description                                               |
+| ------------- | ------------------------------ | --------------------------------------------------------- |
+| **`id`**      | <code>string</code>            | Application-defined alert id included in action payloads. |
+| **`title`**   | <code>string</code>            | Primary alert title.                                      |
+| **`message`** | <code>string</code>            | Optional supporting message shown under the title.        |
+| **`actions`** | <code>AutoAlertAction[]</code> | Driver-safe alert buttons.                                |
+
+
+#### AutoAlertAction
+
+| Prop        | Type                                                                  | Description                                                        | Default                |
+| ----------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------- |
+| **`id`**    | <code>string</code>                                                   | Stable action id emitted in `carAction` when the button is tapped. |                        |
+| **`title`** | <code>string</code>                                                   | Button label shown in the car alert.                               |                        |
+| **`style`** | <code><a href="#autoalertactionstyle">AutoAlertActionStyle</a></code> | CarPlay alert button style.                                        | <code>'default'</code> |
+
+
 #### AutoStateOptions
 
 | Prop        | Type                                                | Description                                       |
@@ -557,5 +672,10 @@ removeAllListeners() => Promise<void>
 #### AutoPlatform
 
 <code>'ios' | 'android' | 'web'</code>
+
+
+#### AutoAlertActionStyle
+
+<code>'default' | 'cancel' | 'destructive'</code>
 
 </docgen-api>
