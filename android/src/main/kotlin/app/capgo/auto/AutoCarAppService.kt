@@ -2,7 +2,6 @@ package app.capgo.auto
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.graphics.drawable.Icon
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
@@ -19,6 +18,7 @@ import androidx.car.app.model.TabContents
 import androidx.car.app.model.TabTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.validation.HostValidator
+import androidx.core.graphics.drawable.IconCompat
 
 class AutoCarAppService : CarAppService() {
     override fun onCreate() {
@@ -139,7 +139,7 @@ class AutoScreen(carContext: CarContext) : Screen(carContext) {
 
         return when (resolveAutoTabIcon(tab.icon, drawableId)) {
             AutoTabIconResolution.DRAWABLE ->
-                CarIcon.Builder(Icon.createWithResource(carContext, drawableId)).build()
+                CarIcon.Builder(IconCompat.createWithResource(carContext, drawableId)).build()
             AutoTabIconResolution.STANDARD_APP_ICON -> CarIcon.APP_ICON
             AutoTabIconResolution.STANDARD_ALERT -> CarIcon.ALERT
             AutoTabIconResolution.STANDARD_ERROR -> CarIcon.ERROR

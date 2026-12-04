@@ -83,8 +83,24 @@ public class AutoPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func presentAlert(_ call: CAPPluginCall) {
-        var rawAlert = call.data ?? [:]
-        rawAlert.removeValue(forKey: "callbackId")
+        guard
+            let id = call.getString("id"),
+            let title = call.getString("title"),
+            let rawActions = call.getArray("actions")
+        else {
+            call.reject("id, title, and actions are required")
+            return
+        }
+
+        var rawAlert: [String: Any] = [
+            "id": id,
+            "title": title,
+            "actions": rawActions
+        ]
+        if let message = call.getString("message") {
+            rawAlert["message"] = message
+        }
+
         guard let alert = AutoAlertTemplate.fromDictionary(rawAlert) else {
             call.reject("id, title, and actions are required")
             return
