@@ -1,6 +1,7 @@
 import { WebPlugin } from '@capacitor/core';
 
 import type {
+  AutoAlertOptions,
   AutoAvailability,
   AutoMessageOptions,
   AutoPayload,
@@ -8,14 +9,18 @@ import type {
   AutoStateKeyOptions,
   AutoStateOptions,
   AutoStateResult,
+  AutoTabTemplateOptions,
   AutoTemplateOptions,
   PluginVersionResult,
 } from './definitions';
+import { assertAlertOptions, assertTabTemplateOptions } from './validation';
 
 const ROOT_TEMPLATE_STATE_KEY = '__capgo_auto_root_template';
 
 export class AutoWeb extends WebPlugin implements AutoPlugin {
   private template?: AutoTemplateOptions;
+  private tabTemplate?: AutoTabTemplateOptions;
+  private presentedAlert?: AutoAlertOptions;
   private lastMessage?: AutoMessageOptions;
   private state = new Map<string, AutoPayload>();
   private transientState = new Map<string, AutoPayload>();
@@ -30,6 +35,19 @@ export class AutoWeb extends WebPlugin implements AutoPlugin {
 
   async setRootTemplate(options: AutoTemplateOptions): Promise<void> {
     this.template = options;
+    this.tabTemplate = undefined;
+  }
+
+  async setTabTemplate(options: AutoTabTemplateOptions): Promise<void> {
+    this.tabTemplate = assertTabTemplateOptions(options);
+  }
+
+  async presentAlert(options: AutoAlertOptions): Promise<void> {
+    this.presentedAlert = assertAlertOptions(options);
+  }
+
+  async dismissAlert(): Promise<void> {
+    this.presentedAlert = undefined;
   }
 
   async setState(options: AutoStateOptions): Promise<void> {
@@ -78,6 +96,14 @@ export class AutoWeb extends WebPlugin implements AutoPlugin {
 
   getCurrentTemplate(): AutoTemplateOptions | undefined {
     return this.template;
+  }
+
+  getCurrentTabTemplate(): AutoTabTemplateOptions | undefined {
+    return this.tabTemplate;
+  }
+
+  getPresentedAlert(): AutoAlertOptions | undefined {
+    return this.presentedAlert;
   }
 
   getLastMessage(): AutoMessageOptions | undefined {

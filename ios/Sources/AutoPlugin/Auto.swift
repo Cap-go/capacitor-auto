@@ -105,6 +105,140 @@ public struct AutoTemplate {
     }
 }
 
+public enum AutoRootDisplayMode {
+    case list
+    case tabs
+}
+
+public struct AutoTabDefinition {
+    let id: String
+    let title: String
+    let icon: String?
+    let template: AutoTemplate
+}
+
+public struct AutoTabBarTemplate {
+    let tabs: [AutoTabDefinition]
+    let activeTabId: String
+
+    func toDictionary() -> [String: Any] {
+        [
+            "tabs": tabs.map { tab in
+                var tabData: [String: Any] = [
+                    "id": tab.id,
+                    "title": tab.title,
+                    "template": tab.template.toDictionary()
+                ]
+                if let icon = tab.icon {
+                    tabData["icon"] = icon
+                }
+                return tabData
+            },
+            "activeTabId": activeTabId
+        ]
+    }
+
+    static func fromDictionary(_ rawTemplate: [String: Any]) -> AutoTabBarTemplate? {
+        guard let rawTabs = rawTemplate["tabs"] as? [Any], !rawTabs.isEmpty else {
+            return nil
+        }
+
+        let tabs = rawTabs.compactMap(parseTab)
+        guard !tabs.isEmpty else {
+            return nil
+        }
+
+        let activeTabId = rawTemplate["activeTabId"] as? String
+        let resolvedActiveTabId = tabs.first(where: { $0.id == activeTabId })?.id ?? tabs[0].id
+
+        return AutoTabBarTemplate(tabs: tabs, activeTabId: resolvedActiveTabId)
+    }
+
+    private static func parseTab(_ rawTab: Any) -> AutoTabDefinition? {
+        guard let tab = rawTab as? [String: Any] else {
+            return nil
+        }
+
+        guard
+            let id = tab["id"] as? String,
+            let title = tab["title"] as? String,
+            let rawTemplate = tab["template"] as? [String: Any],
+            let template = AutoTemplate.fromDictionary(rawTemplate),
+            !id.isEmpty,
+            !title.isEmpty
+        else {
+            return nil
+        }
+
+        return AutoTabDefinition(
+            id: id,
+            title: title,
+            icon: tab["icon"] as? String,
+            template: template
+        )
+    }
+}
+
+public struct AutoAlertAction {
+    let id: String
+    let title: String
+    let style: String
+}
+
+public struct AutoAlertTemplate {
+    let id: String
+    let title: String
+    let message: String?
+    let actions: [AutoAlertAction]
+
+    static func fromDictionary(_ rawAlert: [String: Any]) -> AutoAlertTemplate? {
+        guard
+            let id = rawAlert["id"] as? String,
+            let title = rawAlert["title"] as? String,
+            !id.isEmpty,
+            !title.isEmpty
+        else {
+            return nil
+        }
+
+        let actions = (rawAlert["actions"] as? [Any] ?? []).compactMap(parseAction)
+        guard !actions.isEmpty else {
+            return nil
+        }
+
+        return AutoAlertTemplate(
+            id: id,
+            title: title,
+            message: rawAlert["message"] as? String,
+            actions: actions
+        )
+    }
+
+    private static func parseAction(_ rawAction: Any) -> AutoAlertAction? {
+        guard let action = rawAction as? [String: Any] else {
+            return nil
+        }
+
+        guard
+            let id = action["id"] as? String,
+            let title = action["title"] as? String,
+            !id.isEmpty,
+            !title.isEmpty
+        else {
+            return nil
+        }
+
+        let style = action["style"] as? String ?? "default"
+        return AutoAlertAction(id: id, title: title, style: style)
+    }
+}
+
+public protocol AutoCarPlayPresenting: AnyObject {
+    func reloadRootTemplate(animated: Bool)
+    func presentAlert(_ alert: AutoAlertTemplate, animated: Bool)
+    func dismissAlert(animated: Bool)
+}
+
 extension Notification.Name {
     static let capgoAutoTemplateChanged = Notification.Name("CapgoAutoTemplateChanged")
 }
@@ -113,11 +247,16 @@ public final class AutoBridge {
     public static let shared = AutoBridge()
 
     static let rootTemplateStateKey = "__capgo_auto_root_template"
+    static let tabTemplateStateKey = "__capgo_auto_tab_template"
 
     private weak var plugin: AutoPlugin?
+    private weak var carPlayPresenter: AutoCarPlayPresenting?
     private var pendingEvents: [(String, [String: Any])] = []
 
     public private(set) var template = AutoTemplate.fallback
+    public private(set) var tabBarTemplate: AutoTabBarTemplate?
+    public private(set) var rootDisplayMode: AutoRootDisplayMode = .list
+    public private(set) var presentedAlert: AutoAlertTemplate?
     public private(set) var connected = false
     public private(set) var lastMessage: [String: Any]?
 
@@ -145,10 +284,58 @@ public final class AutoBridge {
         }
     }
 
+    func attachCarPlayPresenter(_ presenter: AutoCarPlayPresenting) {
+        carPlayPresenter = presenter
+        if let presentedAlert {
+            presenter.presentAlert(presentedAlert, animated: false)
+        } else {
+            presenter.reloadRootTemplate(animated: false)
+        }
+    }
+
+    func detachCarPlayPresenter(_ presenter: AutoCarPlayPresenting) {
+        if carPlayPresenter === presenter {
+            carPlayPresenter = nil
+        }
+    }
+
     func setTemplate(_ template: AutoTemplate) {
         self.template = template
+        tabBarTemplate = nil
+        rootDisplayMode = .list
         AutoStore.shared.save(Self.rootTemplateStateKey, template.toDictionary())
+        AutoStore.shared.remove(Self.tabTemplateStateKey)
         NotificationCenter.default.post(name: .capgoAutoTemplateChanged, object: nil)
+        carPlayPresenter?.reloadRootTemplate(animated: true)
+    }
+
+    func setTabBarTemplate(_ tabBarTemplate: AutoTabBarTemplate) {
+        self.tabBarTemplate = tabBarTemplate
+        rootDisplayMode = .tabs
+        AutoStore.shared.save(Self.tabTemplateStateKey, tabBarTemplate.toDictionary())
+        NotificationCenter.default.post(name: .capgoAutoTemplateChanged, object: nil)
+        carPlayPresenter?.reloadRootTemplate(animated: true)
+    }
+
+    func setActiveTabId(_ tabId: String) {
+        guard let current = tabBarTemplate, current.tabs.contains(where: { $0.id == tabId }) else {
+            return
+        }
+
+        tabBarTemplate = AutoTabBarTemplate(tabs: current.tabs, activeTabId: tabId)
+        if let tabBarTemplate {
+            AutoStore.shared.save(Self.tabTemplateStateKey, tabBarTemplate.toDictionary())
+        }
+    }
+
+    func presentAlert(_ alert: AutoAlertTemplate) {
+        presentedAlert = alert
+        carPlayPresenter?.presentAlert(alert, animated: true)
+    }
+
+    func dismissAlert() {
+        presentedAlert = nil
+        carPlayPresenter?.dismissAlert(animated: true)
     }
 
     func reloadStoredTemplate() {
@@ -197,6 +384,38 @@ public final class AutoBridge {
         emit("carAction", data: data)
     }
 
+    func receiveTabSelected(_ tab: AutoTabDefinition) {
+        setActiveTabId(tab.id)
+        var payload: [String: Any] = [
+            "kind": "tabSelected",
+            "tabId": tab.id
+        ]
+
+        emit("carAction", data: [
+            "id": tab.id,
+            "title": tab.title,
+            "payload": payload,
+            "platform": "ios"
+        ])
+    }
+
+    func receiveAlertAction(_ alert: AutoAlertTemplate, action: AutoAlertAction) {
+        var payload: [String: Any] = [
+            "kind": "alertAction",
+            "alertId": alert.id,
+            "style": action.style
+        ]
+
+        emit("carAction", data: [
+            "id": action.id,
+            "title": action.title,
+            "payload": payload,
+            "platform": "ios"
+        ])
+
+        dismissAlert()
+    }
+
     func receiveMessage(type: String, payload: [String: Any]?) {
         var data: [String: Any] = [
             "type": type,
@@ -221,6 +440,14 @@ public final class AutoBridge {
     }
 
     private func loadStoredTemplate() {
+        if
+            let storedTabTemplate = AutoStore.shared.load(Self.tabTemplateStateKey),
+            let tabBarTemplate = AutoTabBarTemplate.fromDictionary(storedTabTemplate)
+        {
+            self.tabBarTemplate = tabBarTemplate
+            rootDisplayMode = .tabs
+        }
+
         guard
             let storedTemplate = AutoStore.shared.load(Self.rootTemplateStateKey),
             let template = AutoTemplate.fromDictionary(storedTemplate)
@@ -234,7 +461,7 @@ public final class AutoBridge {
 
 extension AutoBridge: AutoStoreListener {
     public func onAutoStoreUpdated(_ key: String, value: [String: Any]?, transient: Bool) {
-        guard key != Self.rootTemplateStateKey else {
+        guard key != Self.rootTemplateStateKey, key != Self.tabTemplateStateKey else {
             return
         }
 

@@ -8,6 +8,9 @@ public class AutoPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setRootTemplate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setTabTemplate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "presentAlert", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "dismissAlert", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setState", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getState", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "removeState", returnType: CAPPluginReturnPromise),
@@ -55,6 +58,60 @@ public class AutoPlugin: CAPPlugin, CAPBridgedPlugin {
         }
 
         AutoBridge.shared.setTemplate(template)
+        call.resolve()
+    }
+
+    @objc func setTabTemplate(_ call: CAPPluginCall) {
+        let tabs = call.getArray("tabs") ?? []
+        guard !tabs.isEmpty else {
+            call.reject("tabs must be a non-empty array")
+            return
+        }
+
+        var rawTemplate: [String: Any] = ["tabs": tabs]
+        if let activeTabId = call.getString("activeTabId") {
+            rawTemplate["activeTabId"] = activeTabId
+        }
+
+        guard let tabBarTemplate = AutoTabBarTemplate.fromDictionary(rawTemplate) else {
+            call.reject("tabs must include id, title, and template")
+            return
+        }
+
+        AutoBridge.shared.setTabBarTemplate(tabBarTemplate)
+        call.resolve()
+    }
+
+    @objc func presentAlert(_ call: CAPPluginCall) {
+        guard
+            let id = call.getString("id"),
+            let title = call.getString("title"),
+            let rawActions = call.getArray("actions")
+        else {
+            call.reject("id, title, and actions are required")
+            return
+        }
+
+        var rawAlert: [String: Any] = [
+            "id": id,
+            "title": title,
+            "actions": rawActions
+        ]
+        if let message = call.getString("message") {
+            rawAlert["message"] = message
+        }
+
+        guard let alert = AutoAlertTemplate.fromDictionary(rawAlert) else {
+            call.reject("id, title, and actions are required")
+            return
+        }
+
+        AutoBridge.shared.presentAlert(alert)
+        call.resolve()
+    }
+
+    @objc func dismissAlert(_ call: CAPPluginCall) {
+        AutoBridge.shared.dismissAlert()
         call.resolve()
     }
 
@@ -129,8 +186,8 @@ public class AutoPlugin: CAPPlugin, CAPBridgedPlugin {
             return nil
         }
 
-        guard key != AutoBridge.rootTemplateStateKey else {
-            call.reject("key is reserved: \(AutoBridge.rootTemplateStateKey)")
+        guard key != AutoBridge.rootTemplateStateKey, key != AutoBridge.tabTemplateStateKey else {
+            call.reject("key is reserved: \(key)")
             return nil
         }
 
