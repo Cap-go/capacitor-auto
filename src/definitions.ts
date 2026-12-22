@@ -96,6 +96,84 @@ export interface AutoTemplateOptions {
   emptyText?: string;
 }
 
+export interface AutoTabDefinition {
+  /**
+   * Stable tab id emitted in `carAction` when the tab is selected.
+   */
+  id: string;
+
+  /**
+   * Tab label shown in the car tab bar.
+   */
+  title: string;
+
+  /**
+   * Optional icon hint. CarPlay uses an SF Symbol name when available.
+   * Android Auto falls back to the app icon when the icon hint is missing or unknown.
+   */
+  icon?: string;
+
+  /**
+   * List template rendered when this tab is active.
+   */
+  template: AutoTemplateOptions;
+}
+
+export interface AutoTabTemplateOptions {
+  /**
+   * Tabs to render in the car tab bar.
+   */
+  tabs: AutoTabDefinition[];
+
+  /**
+   * Tab id to show first. Defaults to the first tab in `tabs`.
+   */
+  activeTabId?: string;
+}
+
+export type AutoAlertActionStyle = 'default' | 'cancel' | 'destructive';
+
+export interface AutoAlertAction {
+  /**
+   * Stable action id emitted in `carAction` when the button is tapped.
+   */
+  id: string;
+
+  /**
+   * Button label shown in the car alert.
+   */
+  title: string;
+
+  /**
+   * CarPlay alert button style.
+   *
+   * @default 'default'
+   */
+  style?: AutoAlertActionStyle;
+}
+
+export interface AutoAlertOptions {
+  /**
+   * Application-defined alert id included in action payloads.
+   */
+  id: string;
+
+  /**
+   * Primary alert title.
+   */
+  title: string;
+
+  /**
+   * Optional supporting message shown under the title.
+   */
+  message?: string;
+
+  /**
+   * Driver-safe alert buttons.
+   */
+  actions: AutoAlertAction[];
+}
+
 export interface AutoMessageOptions {
   /**
    * Application-defined message type.
@@ -189,6 +267,21 @@ export interface AutoPlugin {
    * Sets the root car template. Use this to push phone app state to the car display.
    */
   setRootTemplate(options: AutoTemplateOptions): Promise<void>;
+
+  /**
+   * Sets a tab bar root template for CarPlay and Android Auto (car API level 6+).
+   */
+  setTabTemplate(options: AutoTabTemplateOptions): Promise<void>;
+
+  /**
+   * Presents a driver-safe alert on the car display.
+   */
+  presentAlert(options: AutoAlertOptions): Promise<void>;
+
+  /**
+   * Dismisses the alert currently shown on the car display.
+   */
+  dismissAlert(): Promise<void>;
 
   /**
    * Persists a JSON state slice that native Android Auto and CarPlay code can read even when the
